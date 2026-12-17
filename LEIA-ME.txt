@@ -1,0 +1,24 @@
+PAINEL MEGA-SENA 2.0 — PWA
+
+ARQUIVOS: index.html, manifest.webmanifest, sw.js e ícones.
+
+IMPORTANTE: PWA exige hospedagem HTTPS. Abrir index.html diretamente como arquivo local não permite instalação nem Service Worker.
+
+PUBLICAÇÃO SIMPLES (GitHub Pages):
+1. Crie/entre em uma conta GitHub e crie um repositório público (ex.: mega-sena-painel).
+2. Envie TODOS os arquivos desta pasta para a raiz do repositório.
+3. Em Settings > Pages, escolha Deploy from a branch, branch main e pasta /(root), e salve.
+4. Aguarde a publicação e abra o endereço HTTPS fornecido pelo GitHub Pages no Chrome Android.
+5. Menu ⋮ > Instalar app (ou Adicionar à tela inicial).
+
+DADOS E BACKUP:
+- O histórico importado é salvo automaticamente no IndexedDB do navegador.
+- Use Exportar backup para baixar um JSON e guarde-o em local seguro.
+- Para recuperar, use Restaurar backup JSON.
+- A persistência é local a este navegador/aparelho; limpar dados do site pode apagá-la. O backup é essencial.
+
+ATUALIZAÇÕES:
+- Para publicar uma versão nova, substitua index.html e demais arquivos no mesmo repositório.
+- O Service Worker busca arquivos novos online e substitui o cache após atualização.
+- Feche e reabra o app se uma versão recém-publicada ainda não aparecer.
+- A planilha Excel utiliza a biblioteca XLSX por CDN; para importar Excel offline pela primeira vez, abra o app conectado à internet. CSV e análises já carregadas funcionam offline.
