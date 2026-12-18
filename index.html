@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel Mega-Sena 2.0</title>
+<meta name="application-name" content="Painel Mega-Sena 2.0">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b1020"><link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
@@ -18,7 +19,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#20334b;color:#bfe9dc;font-size:12px}.action{margin:5px 6px 5px 0}.tablewrap{max-height:440px;overflow:auto}.good{color:#65d6ad}.bad{color:#ff9b9b}
 </style></head><body><main>
 <header><div><div style="color:var(--accent);font-weight:700;letter-spacing:2px;font-size:12px">MEGA-SENA • ESTATÍSTICA</div><h1>Painel de Probabilidade</h1><p>Frequência histórica das dezenas e análise condicionada ao final do número do concurso.</p></div><div class="status" id="status">Histórico carregado</div></header>
-<section class="panel" id="pwaTools"><h2>Aplicativo e segurança dos dados</h2><p id="pwaStatus">Preparando armazenamento local…</p><div class="controls"><button id="installPwa" hidden>Instalar aplicativo</button><button id="exportBackup" type="button">Exportar backup</button><label style="margin:0">Restaurar backup JSON <input id="importBackup" type="file" accept="application/json,.json"></label></div><p class="note">O histórico importado é salvo automaticamente neste aparelho. Faça backups periódicos, especialmente antes de limpar os dados do navegador ou trocar de celular.</p></section>
+<section class="panel" id="pwaTools"><h2>Aplicativo e segurança dos dados</h2><p id="pwaStatus">Preparando armazenamento local…</p><div class="controls"><button id="installPwa" hidden>Instalar aplicativo</button><button id="saveNow" type="button">Salvar agora</button><button id="requestPersist" type="button">Proteger armazenamento</button><button id="exportBackup" type="button">Exportar backup JSON</button><label style="margin:0">Restaurar backup JSON <input id="importBackup" type="file" accept="application/json,.json"></label></div><p class="note">O histórico importado é salvo automaticamente neste aparelho. Faça backups periódicos, especialmente antes de limpar os dados do navegador ou trocar de celular.</p></section>
 <section class="panel"><h2>Importar / atualizar histórico</h2><p>Carregue um arquivo Excel (.xlsx/.xls) ou CSV. A planilha deve conter uma coluna de concurso e seis colunas de dezenas. Os dados carregados substituem a base atual.</p><div class="controls"><div><label for="file">Arquivo de resultados</label><input id="file" type="file" accept=".xlsx,.xls,.csv"></div><button onclick="document.getElementById('file').click()">Selecionar arquivo</button><button onclick="downloadCSV()">Exportar análise CSV</button></div><p class="note" id="fileinfo"></p></section>
 <section class="metrics" id="metrics"></section>
 <section class="panel"><h2>Análise por final do concurso</h2><div class="controls"><div><label for="ending">Dois últimos dígitos do concurso</label><select id="ending"></select></div><div><label for="sort">Ordenar dezenas</label><select id="sort"><option value="desc">Mais frequentes primeiro</option><option value="asc">Menos frequentes primeiro</option><option value="number">Ordem numérica</option></select></div></div><p id="filterinfo"></p><div class="scroll"><table><thead><tr><th>Dezena</th><th>Ocorrências</th><th>Frequência no final</th><th>Frequência geral</th><th>Barra</th></tr></thead><tbody id="conditional"></tbody></table></div></section>
@@ -168,7 +169,7 @@ $('file').addEventListener('change',async e=>{
   rows=data.map(r=>{const keys=Object.keys(r),ck=keys.find(k=>k.toLowerCase().includes('concurso')),bk=keys.filter(k=>/^bola|^dezena/i.test(k));return {concurso:r[ck],dezenas:bk.slice(0,6).map(k=>r[k])}});
  }
  const audit=auditInputRows(rows);const clean=validate(rows);window.lastImportAudit=audit;if(!clean.length)throw Error('Nenhum concurso válido encontrado. Verifique o formato da planilha.');
- draws=clean;render();updateTrend();persistDraws();$('status').textContent='Histórico atualizado';$('fileinfo').textContent=`Importação concluída: ${clean.length} concursos válidos, do ${clean[0].concurso} ao ${clean.at(-1).concurso}.`;renderAudit(audit);
+ draws=clean;render();updateTrend();await persistDraws();$('status').textContent='Histórico atualizado';$('fileinfo').textContent=`Importação concluída: ${clean.length} concursos válidos, do ${clean[0].concurso} ao ${clean.at(-1).concurso}.`;renderAudit(audit);
  }catch(err){alert(err.message);}
 });
 
@@ -329,16 +330,46 @@ function downloadCSV(){
 }
 $('ending').value='99';$('priorStrength').addEventListener('change',renderBayes);render();updateTrend();
 
-// Persistência local IndexedDB, backup/restauração e instalação PWA
+// Persistência local, backup/restauração e instalação PWA (versão reforçada)
 const DB_NAME='mega-sena-pwa', STORE='state';
-function openLocalDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-async function persistDraws(){try{const db=await openLocalDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({draws, savedAt:new Date().toISOString()},'history');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();const el=document.getElementById('pwaStatus');if(el)el.textContent=`Histórico salvo neste aparelho: ${draws.length.toLocaleString('pt-BR')} concursos.`;}catch(e){const el=document.getElementById('pwaStatus');if(el)el.textContent='Não foi possível salvar localmente: '+e.message;}}
-async function restoreDraws(){try{const db=await openLocalDB();const data=await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly');const r=tx.objectStore(STORE).get('history');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});db.close();if(data&&Array.isArray(data.draws)&&data.draws.length){draws=validate(data.draws);render();updateTrend();if(typeof renderResearchModules==='function')renderResearchModules();document.getElementById('pwaStatus').textContent=`Histórico restaurado do armazenamento local: ${draws.length.toLocaleString('pt-BR')} concursos. Último backup local: ${new Date(data.savedAt).toLocaleString('pt-BR')}.`;}else{await persistDraws();}}catch(e){document.getElementById('pwaStatus').textContent='Armazenamento local indisponível: '+e.message;}}
-document.getElementById('exportBackup').addEventListener('click',()=>{const payload={app:'Painel Mega-Sena 2.0',version:2,exportedAt:new Date().toISOString(),draws};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-mega-sena-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
-document.getElementById('importBackup').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());const rows=Array.isArray(data)?data:data.draws;if(!Array.isArray(rows)||!rows.length)throw Error('Backup sem histórico válido.');const clean=validate(rows);if(!clean.length)throw Error('Nenhum concurso válido no backup.');draws=clean;render();updateTrend();if(typeof renderResearchModules==='function')renderResearchModules();await persistDraws();alert(`Backup restaurado: ${draws.length} concursos.`);}catch(err){alert('Falha ao restaurar: '+err.message);}e.target.value='';});
-let deferredInstallPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;const b=document.getElementById('installPwa');b.hidden=false;b.onclick=async()=>{deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;b.hidden=true;};});
-if('serviceWorker' in navigator && location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>{document.getElementById('pwaStatus').textContent='Aplicativo pronto. O histórico será mantido neste aparelho e a versão será atualizada quando houver nova publicação.';}).catch(e=>{document.getElementById('pwaStatus').textContent='Modo PWA não ativado: '+e.message;}));}
-if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().then(ok=>{if(ok)console.info('Armazenamento persistente concedido.');});
+function openLocalDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Falha ao abrir IndexedDB'));});}
+async function persistDraws(){
+ const status=document.getElementById('pwaStatus');
+ try{const clean=validate(draws);if(!clean.length)throw new Error('Não há histórico válido para salvar.');
+  const db=await openLocalDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({draws:clean,savedAt:new Date().toISOString()},'history');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Falha na gravação'));tx.onabort=()=>reject(tx.error||new Error('Gravação cancelada'));});db.close();draws=clean;
+  if(status)status.textContent=`Salvo neste aparelho: ${draws.length.toLocaleString('pt-BR')} concursos. Backup externo recomendado.`;
+  return true;
+ }catch(e){if(status)status.textContent='Erro ao salvar: '+e.message;return false;}
+}
+async function restoreDraws(){
+ const status=document.getElementById('pwaStatus');
+ try{const db=await openLocalDB();const data=await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly');const req=tx.objectStore(STORE).get('history');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Falha na leitura'));});db.close();
+  if(data&&Array.isArray(data.draws)&&data.draws.length){const clean=validate(data.draws);if(clean.length){draws=clean;render();updateTrend();if(typeof renderResearchModules==='function')renderResearchModules();if(status)status.textContent=`Histórico local restaurado: ${draws.length.toLocaleString('pt-BR')} concursos. Último salvamento: ${data.savedAt?new Date(data.savedAt).toLocaleString('pt-BR'):'data não informada'}.`;return;}}
+  await persistDraws();
+ }catch(e){if(status)status.textContent='Armazenamento local indisponível: '+e.message;}
+}
+async function exportBackup(){
+ const ok=await persistDraws();if(!ok){alert('Não foi possível salvar o histórico local. Verifique o status antes de exportar.');return;}
+ const payload={app:'Painel Mega-Sena 2.0',formatVersion:2,exportedAt:new Date().toISOString(),draws:validate(draws)};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='backup-mega-sena-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ const status=document.getElementById('pwaStatus');if(status)status.textContent=`Backup JSON preparado com ${payload.draws.length} concursos. Confira a pasta Downloads.`;
+}
+document.getElementById('exportBackup').addEventListener('click',exportBackup);
+document.getElementById('saveNow').addEventListener('click',async()=>{const ok=await persistDraws();if(ok)alert('Histórico salvo neste aparelho.');});
+document.getElementById('requestPersist').addEventListener('click',async()=>{const status=document.getElementById('pwaStatus');try{if(!navigator.storage?.persist)throw new Error('Este navegador não oferece solicitação de armazenamento persistente.');const ok=await navigator.storage.persist();if(status)status.textContent=ok?'Armazenamento persistente concedido pelo navegador.':'O navegador não concedeu armazenamento persistente; mantenha backups JSON.';}catch(e){if(status)status.textContent=e.message;}});
+document.getElementById('importBackup').addEventListener('change',async e=>{
+ const f=e.target.files?.[0];if(!f)return;
+ try{const data=JSON.parse(await f.text());const rows=Array.isArray(data)?data:data.draws;if(!Array.isArray(rows)||!rows.length)throw new Error('Backup sem histórico.');const clean=validate(rows);if(!clean.length)throw new Error('Nenhum concurso válido foi encontrado.');
+  if(!confirm(`Restaurar ${clean.length} concursos? O histórico atual deste aparelho será substituído.`))return;
+  draws=clean;render();updateTrend();if(typeof renderResearchModules==='function')renderResearchModules();const ok=await persistDraws();if(!ok)throw new Error('Os dados foram carregados, mas não foi possível salvá-los no aparelho.');alert(`Backup restaurado com sucesso: ${draws.length} concursos.`);
+ }catch(err){alert('Falha ao restaurar backup: '+err.message);}finally{e.target.value='';}
+});
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;const b=document.getElementById('installPwa');b.hidden=false;b.onclick=async()=>{deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;b.hidden=true;};});
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+ window.addEventListener('load',async()=>{const status=document.getElementById('pwaStatus');try{const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./'});await navigator.serviceWorker.ready;if(status)status.textContent='PWA ativo. Service Worker registrado; armazenamento local e backup disponíveis.';reg.update().catch(()=>{});}catch(e){if(status)status.textContent='Falha ao ativar modo offline: '+e.message;}});
+}
+if(navigator.storage?.persist){navigator.storage.persist().then(ok=>{const status=document.getElementById('pwaStatus');if(ok&&status)status.textContent='Armazenamento persistente concedido. '+status.textContent;}).catch(()=>{});}
 restoreDraws();
 
 </script></body></html>
