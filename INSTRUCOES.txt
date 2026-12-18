@@ -1,0 +1,22 @@
+PAINEL MEGA-SENA 2.0 - ATUALIZACAO PWA
+
+Este pacote contém 3 arquivos para substituir no diretório raiz do repositório:
+- index.html
+- manifest.webmanifest
+- sw.js
+
+IMPORTANTE: mantenha os arquivos icon-192.png e icon-512.png que já existem na raiz do seu repositório. O manifesto usa esses nomes e este pacote não precisa substituí-los.
+
+COMO PUBLICAR PELO CELULAR
+1. Abra o repositório Mega-sena-Painel no GitHub.
+2. Para cada arquivo acima, abra o arquivo existente, toque no lápis (Edit) ou use Add file > Upload files para enviar a versão nova com o mesmo nome.
+3. Faça Commit changes. Confirme que os três arquivos ficam na raiz, junto dos dois ícones PNG.
+4. Aguarde o GitHub Pages publicar.
+5. Com internet ligada, abra https://heroiantheroivilao-jpg.github.io/Mega-sena-Painel/ no Chrome e aguarde carregar por cerca de 1 minuto.
+6. Feche o aplicativo instalado completamente e abra novamente pelo ícone.
+7. A seção Aplicativo e segurança dos dados aparece logo abaixo do cabeçalho. Toque em Salvar agora e depois em Exportar backup JSON.
+8. Para testar offline, abra o painel uma vez com internet, aguarde carregar, feche e teste novamente em modo avião.
+
+NÃO apague os dados do Chrome nem desinstale o PWA durante a atualização. O armazenamento local fica no navegador/aplicativo deste aparelho.
+
+OBSERVAÇÃO: a leitura de arquivos Excel depende da biblioteca XLSX externa e pode exigir internet se ela ainda não estiver carregada. CSV e o histórico já salvo continuam disponíveis offline.
